@@ -17,9 +17,10 @@ type Me = {
   trialUsed: boolean;
   subscription: { planId: string; expiresAt: string } | null;
   key: string | null;
+  plan: (typeof PLANS)[number];
 };
 
-const plan = PLANS[0];
+const defaultPlan = PLANS[0];
 
 function daysLeft(expiresAt: string): number {
   return Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 86_400_000));
@@ -38,6 +39,7 @@ export default function AccountPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const plan = me?.plan ?? defaultPlan;
 
   const load = () => {
     fetch("/api/me")

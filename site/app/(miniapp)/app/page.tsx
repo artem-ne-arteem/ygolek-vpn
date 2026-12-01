@@ -49,9 +49,10 @@ type Me = {
   subscription: { expiresAt: string } | null;
   key: string | null;
   deviceLimit?: number;
+  plan: (typeof PLANS)[number];
 };
 
-const plan = PLANS[0];
+const defaultPlan = PLANS[0];
 
 const GUIDES: { id: string; label: string; app: string; steps: string[] }[] = [
   {
@@ -245,6 +246,7 @@ export default function MiniApp() {
     );
   }
 
+  const plan = me.plan ?? defaultPlan;
   const sub = me.subscription;
   const left = sub ? daysLeft(sub.expiresAt) : 0;
   const progress = sub ? Math.min(100, Math.round((left / plan.days) * 100)) : 0;

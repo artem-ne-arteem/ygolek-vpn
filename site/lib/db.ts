@@ -74,6 +74,17 @@ export async function setMarzbanUsername(userId: number, marzbanUsername: string
   await query("UPDATE users SET marzban_username = $1 WHERE id = $2", [marzbanUsername, userId]);
 }
 
+export async function getPlanPrices(): Promise<{ priceRub: number; priceStars: number }> {
+  const rows = await query<{ key: string; value: string }>(
+    "SELECT key, value FROM app_settings WHERE key IN ('plan_1m_price_rub', 'plan_1m_price_stars')"
+  ).catch(() => []);
+  const values = Object.fromEntries(rows.map((row) => [row.key, Number(row.value)]));
+  return {
+    priceRub: values.plan_1m_price_rub || 150,
+    priceStars: values.plan_1m_price_stars || 100,
+  };
+}
+
 // Заказы на оплату картой / СБП (таблица card_orders, её создаёт бот).
 // Подписку по оплаченному заказу выдаёт бот (bot/bot/card_orders.py).
 export async function createCardOrder(userId: number, planId: string, amountRub: number, source: string): Promise<number> {

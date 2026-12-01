@@ -1,6 +1,6 @@
 """Тарифная сетка. Меняешь тут — меняется и в боте, и в выдаче ключей."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -39,3 +39,7 @@ REFERRAL_REWARD_DAYS = 30
 
 def get_plan(plan_id: str) -> Plan | None:
     return next((p for p in PLANS if p.id == plan_id), None)
+
+
+def with_prices(plan: Plan, price_rub: int, price_stars: int) -> Plan:
+    return replace(plan, price_rub=price_rub, price_stars=price_stars)

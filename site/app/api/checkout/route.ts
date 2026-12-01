@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPlan } from "@/lib/plans";
+import { getPlanPrices } from "@/lib/db";
 import { getSession } from "@/lib/telegram-auth";
 
 export async function POST(request: NextRequest) {
@@ -9,7 +10,8 @@ export async function POST(request: NextRequest) {
   }
 
   const { planId } = (await request.json()) as { planId: string };
-  const plan = getPlan(planId);
+  const basePlan = getPlan(planId);
+  const plan = basePlan ? { ...basePlan, ...(await getPlanPrices()) } : undefined;
   if (!plan) {
     return NextResponse.json({ error: "unknown_plan" }, { status: 400 });
   }

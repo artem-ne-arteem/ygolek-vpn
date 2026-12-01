@@ -15,6 +15,7 @@ from bot.config import Config
 from bot.db.models import Payment, User
 from bot.db.repo import (
     create_gift,
+    get_current_plan,
     get_gift_for_update,
     get_or_create_user,
     marzban_username_for,
@@ -36,9 +37,9 @@ GIFT_START_PREFIX = "gift_"
 
 async def gift_purchase_error(config: Config, payload: str) -> str | None:
     """Проверка перед оплатой подарка (для pre_checkout_query)."""
-    if get_plan(payload.removeprefix(GIFT_PAYLOAD_PREFIX)) is None:
-        return "Тариф больше не доступен"
     async with get_session() as session:
+        if await get_current_plan(session, payload.removeprefix(GIFT_PAYLOAD_PREFIX)) is None:
+            return "Тариф больше не доступен"
         # подарок добавит на сервер нового человека — как новая подписка
         if (await current_load(session, config)).is_full:
             return texts.CAPACITY_FULL_SHORT
@@ -48,12 +49,15 @@ async def gift_purchase_error(config: Config, payload: str) -> str | None:
 @router.callback_query(F.data == "gift:show")
 async def show_gift(callback: CallbackQuery) -> None:
     await safe_answer(callback)
-    await show_screen(callback, texts.GIFT_SCREEN.format(devices=DEVICE_LIMIT), gift_menu())
+    async with get_session() as session:
+        plan = await get_current_plan(session)
+    await show_screen(callback, texts.GIFT_SCREEN.format(devices=DEVICE_LIMIT), gift_menu([plan]))
 
 
 @router.callback_query(F.data.startswith("gift:buy:"))
 async def buy_gift(callback: CallbackQuery, config: Config) -> None:
-    plan = get_plan(callback.data.removeprefix("gift:buy:"))
+    async with get_session() as session:
+        plan = await get_current_plan(session, callback.data.removeprefix("gift:buy:"))
     if plan is None:
         await safe_answer(callback, "Тариф не найден", show_alert=True)
         return

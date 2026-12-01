@@ -5,7 +5,33 @@ from aiogram.types import User as TgUser
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.db.models import Gift, Payment, Subscription, User
+from bot.db.models import AppSetting, Gift, Payment, Subscription, User
+from bot.plans import Plan, get_plan, with_prices
+
+PRICE_RUB_KEY = "plan_1m_price_rub"
+PRICE_STARS_KEY = "plan_1m_price_stars"
+
+
+async def get_current_plan(session: AsyncSession, plan_id: str = "1m") -> Plan | None:
+    plan = get_plan(plan_id)
+    if plan is None:
+        return None
+    rows = (await session.execute(select(AppSetting).where(AppSetting.key.in_([PRICE_RUB_KEY, PRICE_STARS_KEY])))).scalars()
+    values = {row.key: row.value for row in rows}
+    return with_prices(
+        plan,
+        int(values.get(PRICE_RUB_KEY, plan.price_rub)),
+        int(values.get(PRICE_STARS_KEY, plan.price_stars)),
+    )
+
+
+async def set_current_prices(session: AsyncSession, price_rub: int, price_stars: int) -> None:
+    for key, value in ((PRICE_RUB_KEY, price_rub), (PRICE_STARS_KEY, price_stars)):
+        setting = await session.get(AppSetting, key)
+        if setting is None:
+            session.add(AppSetting(key=key, value=str(value)))
+        else:
+            setting.value = str(value)
 
 
 def marzban_username_for(tg_id: int) -> str:

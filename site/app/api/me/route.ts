@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getActiveSubscription, getUserByTgId } from "@/lib/db";
+import { getActiveSubscription, getPlanPrices, getUserByTgId } from "@/lib/db";
+import { PLANS, withPlanPrices } from "@/lib/plans";
 import { getPanelSubscriptionUrl } from "@/lib/h1panel";
 import { getSession } from "@/lib/telegram-auth";
 
@@ -15,6 +16,7 @@ export async function GET() {
   }
 
   const subscription = await getActiveSubscription(user.id);
+  const plan = withPlanPrices(PLANS[0], await getPlanPrices());
   const key =
     subscription && user.marzban_username
       ? await getPanelSubscriptionUrl(user.marzban_username).catch(() => null)
@@ -28,5 +30,6 @@ export async function GET() {
       ? { planId: subscription.plan_id, expiresAt: subscription.expires_at }
       : null,
     key,
+    plan,
   });
 }

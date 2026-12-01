@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createCardOrder, getOrCreateUser, setCardOrderTransaction } from "@/lib/db";
+import { createCardOrder, getOrCreateUser, getPlanPrices, setCardOrderTransaction } from "@/lib/db";
 import { createPayment, plategaEnabled } from "@/lib/platega";
-import { BOT_USERNAME, PLANS } from "@/lib/plans";
+import { BOT_USERNAME, PLANS, withPlanPrices } from "@/lib/plans";
 import { getSession } from "@/lib/telegram-auth";
 import { verifyWebAppInitData } from "@/lib/webapp-auth";
 
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const plan = PLANS[0];
+  const plan = withPlanPrices(PLANS[0], await getPlanPrices());
   const user = await getOrCreateUser(tgId, username);
   username = username ?? user.username;
   const source = webAppUser ? "miniapp" : "site";

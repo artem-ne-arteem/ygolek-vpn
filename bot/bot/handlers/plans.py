@@ -7,12 +7,12 @@ from bot import texts
 from bot.capacity import can_buy
 from bot.card_orders import create_card_order
 from bot.config import Config
-from bot.db.repo import get_or_create_user
+from bot.db.repo import get_current_plan, get_or_create_user
 from bot.db.session import get_session
 from bot.keyboards import back_to_menu, card_payment_menu, plans_menu
 from bot.payments import get_provider
 from bot.payments.platega import PlategaClient, PlategaError
-from bot.plans import DEVICE_LIMIT, PLANS, get_plan
+from bot.plans import DEVICE_LIMIT
 from bot.telegram_utils import safe_answer, show_screen
 
 logger = logging.getLogger(__name__)
@@ -33,10 +33,10 @@ async def show_plans(callback: CallbackQuery, config: Config) -> None:
     if not await _plan_allowed(callback, config):
         await show_screen(callback, texts.CAPACITY_FULL, back_to_menu())
         return
-    prices = "\n".join(
-        texts.PLAN_PRICE_LINE.format(title=p.title, rub=p.price_rub, stars=p.price_stars) for p in PLANS
-    )
-    await show_screen(callback, texts.PLANS_HEADER.format(devices=DEVICE_LIMIT, prices=prices), plans_menu())
+    async with get_session() as session:
+        plan = await get_current_plan(session)
+    prices = texts.PLAN_PRICE_LINE.format(title=plan.title, rub=plan.price_rub, stars=plan.price_stars)
+    await show_screen(callback, texts.PLANS_HEADER.format(devices=DEVICE_LIMIT, prices=prices), plans_menu([plan]))
 
 
 @router.callback_query(F.data.startswith("plan:card:"))
@@ -46,7 +46,8 @@ async def pay_by_card(callback: CallbackQuery, config: Config, platega_client: P
         await safe_answer(callback, texts.CARD_PAYMENT_STUB, show_alert=True)
         return
 
-    plan = get_plan(callback.data.removeprefix("plan:card:"))
+    async with get_session() as session:
+        plan = await get_current_plan(session, callback.data.removeprefix("plan:card:"))
     if plan is None:
         await safe_answer(callback, "Тариф не найден", show_alert=True)
         return
@@ -77,7 +78,8 @@ async def pay_by_card(callback: CallbackQuery, config: Config, platega_client: P
 @router.callback_query(F.data.startswith("plan:select:"))
 async def select_plan(callback: CallbackQuery, config: Config) -> None:
     plan_id = callback.data.removeprefix("plan:select:")
-    plan = get_plan(plan_id)
+    async with get_session() as session:
+        plan = await get_current_plan(session, plan_id)
     if plan is None:
         await safe_answer(callback, "Тариф не найден", show_alert=True)
         return

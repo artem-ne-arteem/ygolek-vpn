@@ -14,9 +14,11 @@ from bot.config import Config
 from bot.db.repo import (
     find_user_by_username,
     get_or_create_user_by_tg_id,
+    get_current_plan,
     get_stats,
     marzban_username_for,
     record_subscription,
+    set_current_prices,
 )
 from bot.db.session import get_session
 from bot.devices import carry_extra_devices, device_limit_for
@@ -45,6 +47,11 @@ class GrantStates(StatesGroup):
     waiting_days = State()
 
 
+class PriceStates(StatesGroup):
+    waiting_rub = State()
+    waiting_stars = State()
+
+
 @router.message(Command("admin"))
 async def cmd_admin(message: Message, state: FSMContext) -> None:
     await state.clear()
@@ -60,6 +67,46 @@ async def cmd_stats(message: Message, config: Config) -> None:
 async def show_stats(callback: CallbackQuery, config: Config) -> None:
     await safe_answer(callback)
     await callback.message.answer(await _stats_text(config), reply_markup=admin_menu())
+
+
+@router.callback_query(F.data == "admin:price")
+async def price_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(callback)
+    async with get_session() as session:
+        plan = await get_current_plan(session)
+    await state.set_state(PriceStates.waiting_rub)
+    await callback.message.answer(
+        texts.ADMIN_PRICE_ASK_RUB.format(rub=plan.price_rub, stars=plan.price_stars),
+        reply_markup=admin_cancel_menu(),
+    )
+
+
+@router.message(StateFilter(PriceStates.waiting_rub), F.text)
+async def price_rub(message: Message, state: FSMContext) -> None:
+    value = message.text.strip()
+    if not value.isdigit() or not 10 <= int(value) <= 100_000:
+        await message.answer(texts.ADMIN_PRICE_BAD, reply_markup=admin_cancel_menu())
+        return
+    await state.update_data(price_rub=int(value))
+    await state.set_state(PriceStates.waiting_stars)
+    await message.answer(texts.ADMIN_PRICE_ASK_STARS, reply_markup=admin_cancel_menu())
+
+
+@router.message(StateFilter(PriceStates.waiting_stars), F.text)
+async def price_stars(message: Message, state: FSMContext) -> None:
+    value = message.text.strip()
+    if not value.isdigit() or not 1 <= int(value) <= 10_000:
+        await message.answer(texts.ADMIN_PRICE_BAD, reply_markup=admin_cancel_menu())
+        return
+    data = await state.get_data()
+    async with get_session() as session:
+        await set_current_prices(session, data["price_rub"], int(value))
+        await session.commit()
+    await state.clear()
+    await message.answer(
+        texts.ADMIN_PRICE_DONE.format(rub=data["price_rub"], stars=int(value)),
+        reply_markup=admin_menu(),
+    )
 
 
 async def _stats_text(config: Config) -> str:

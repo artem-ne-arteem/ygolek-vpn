@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getActiveSubscription, getOrCreateUser } from "@/lib/db";
+import { getActiveSubscription, getOrCreateUser, getPlanPrices } from "@/lib/db";
+import { PLANS, withPlanPrices } from "@/lib/plans";
 import { getPanelSubscriptionUrl } from "@/lib/h1panel";
 import { DEVICE_LIMIT } from "@/lib/plans";
 import { verifyWebAppInitData } from "@/lib/webapp-auth";
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
 
   const user = await getOrCreateUser(tgUser.id, tgUser.username);
   const subscription = await getActiveSubscription(user.id);
+  const plan = withPlanPrices(PLANS[0], await getPlanPrices());
   const key =
     subscription && user.marzban_username
       ? await getPanelSubscriptionUrl(user.marzban_username).catch(() => null)
@@ -31,5 +33,6 @@ export async function GET(request: NextRequest) {
     username: tgUser.username,
     subscription: subscription ? { expiresAt: subscription.expires_at } : null,
     key,
+    plan,
   });
 }

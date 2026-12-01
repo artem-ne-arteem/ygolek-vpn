@@ -7,17 +7,18 @@ import { PaymentDataNote } from "@/components/PaymentDataNote";
 import { Reveal } from "@/components/Reveal";
 import { ActionCard, InfoTable, LinksCard, StatCard } from "@/components/ui";
 import { PRIVACY_URL, SUPPORT_URL, TERMS_URL } from "@/lib/links";
-import { DEVICE_LIMIT, PLANS, botDeepLink } from "@/lib/plans";
+import { DEVICE_LIMIT, PLANS, botDeepLink, withPlanPrices } from "@/lib/plans";
+import { getPlanPrices } from "@/lib/db";
 
-const plan = PLANS[0];
+export const dynamic = "force-dynamic";
 
-const STEPS = [
-  { n: "01", title: "Войди через Telegram", text: "На сайте или в боте — аккаунт общий." },
-  { n: "02", title: "Оплати подписку", text: `${plan.priceRub} ₽ в месяц картой или ${plan.priceStars} ⭐ в Telegram.` },
-  { n: "03", title: "Вставь ключ", text: "В Happ или v2rayNG — и нажми «Подключиться»." },
-];
-
-export default function Home() {
+export default async function Home() {
+  const plan = withPlanPrices(PLANS[0], await getPlanPrices());
+  const steps = [
+    { n: "01", title: "Войди через Telegram", text: "На сайте или в боте — аккаунт общий." },
+    { n: "02", title: "Оплати подписку", text: `${plan.priceRub} ₽ в месяц картой или ${plan.priceStars} ⭐ в Telegram.` },
+    { n: "03", title: "Вставь ключ", text: "В Happ или v2rayNG — и нажми «Подключиться»." },
+  ];
   return (
     <>
       <Header />
@@ -142,7 +143,7 @@ export default function Home() {
 
         {/* Как это работает */}
         <div className="grid gap-4 md:grid-cols-3">
-          {STEPS.map((step, i) => (
+          {steps.map((step, i) => (
             <Reveal key={step.n} delay={i * 100}>
               <div className="card h-full p-5">
                 <span className="font-mono text-sm font-semibold text-accent">{step.n}</span>

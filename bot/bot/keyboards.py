@@ -5,7 +5,7 @@ from aiogram.types import InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot import texts
-from bot.plans import EXTRA_DEVICE_PRICE_STARS, PLANS, TRIAL_ENABLED
+from bot.plans import EXTRA_DEVICE_PRICE_STARS, PLANS, TRIAL_ENABLED, Plan
 
 PRIVACY_POLICY_URL = "https://telegra.ph/Politika-konfidencialnosti-Ygolek-VPN-08-07"
 TERMS_URL = "https://telegra.ph/Polzovatelskoe-soglashenie-Ygolek-VPN-08-07"
@@ -44,9 +44,9 @@ def devices_menu(can_add: bool) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def plans_menu() -> InlineKeyboardMarkup:
+def plans_menu(plans: list[Plan] | None = None) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for plan in PLANS:
+    for plan in plans or PLANS:
         builder.button(text=texts.PLAN_BUTTON_CARD.format(price=plan.price_rub), style=ButtonStyle.SUCCESS, callback_data=f"plan:card:{plan.id}")
         builder.button(text=texts.PLAN_BUTTON_STARS.format(price=plan.price_stars), style=ButtonStyle.PRIMARY, callback_data=f"plan:select:{plan.id}")
     builder.button(text="⬅️ Меню", callback_data="menu:show")
@@ -74,9 +74,9 @@ def referral_menu(link: str, share_text: str) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def gift_menu() -> InlineKeyboardMarkup:
+def gift_menu(plans: list[Plan] | None = None) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for plan in PLANS:
+    for plan in plans or PLANS:
         builder.button(
             text=texts.GIFT_BUTTON.format(title=plan.title, price=plan.price_stars),
             style=ButtonStyle.SUCCESS,
@@ -128,6 +128,7 @@ def admin_menu() -> InlineKeyboardMarkup:
     builder.button(text="🎁 Выдать подписку", callback_data="admin:grant")
     builder.button(text="📊 Статистика", callback_data="admin:stats")
     builder.button(text="📢 Рассылка", callback_data="admin:broadcast")
+    builder.button(text="💰 Изменить цену", style=ButtonStyle.PRIMARY, callback_data="admin:price")
     builder.adjust(1)
     return builder.as_markup()
 

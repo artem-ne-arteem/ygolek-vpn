@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DEVICE_LIMIT, PLANS } from "@/lib/plans";
+import { getPlanPrices } from "@/lib/db";
+import { DEVICE_LIMIT, PLANS, withPlanPrices } from "@/lib/plans";
 import { verifyWebAppInitData } from "@/lib/webapp-auth";
 
 // Счёт в Telegram Stars для мини-аппа. Оплату, как и в остальных местах,
@@ -10,7 +11,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const plan = PLANS[0];
+  const plan = withPlanPrices(PLANS[0], await getPlanPrices());
   const botToken = process.env.BOT_TOKEN;
   if (!botToken) {
     return NextResponse.json({ error: "server_misconfigured" }, { status: 500 });

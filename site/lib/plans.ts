@@ -36,6 +36,10 @@ export function getPlan(id: string): Plan | undefined {
   return PLANS.find((p) => p.id === id);
 }
 
+export function withPlanPrices(plan: Plan, prices: { priceRub: number; priceStars: number }): Plan {
+  return { ...plan, ...prices, priceLabel: `${prices.priceRub} ₽ / мес` };
+}
+
 export const TRIAL_DAYS = 7;
 export const TRIAL_TRAFFIC_GB = 5;
 

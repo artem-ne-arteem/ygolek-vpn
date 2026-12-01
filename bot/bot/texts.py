@@ -168,6 +168,11 @@ REFERRAL_REWARD = (
 
 ADMIN_MENU = "🛠 Админ-панель"
 
+ADMIN_PRICE_ASK_RUB = "Текущая цена: <b>{rub} ₽</b> или <b>{stars} ⭐</b>.\n\nПришли новую цену в рублях (от 10 до 100 000)."
+ADMIN_PRICE_ASK_STARS = "Теперь пришли цену в Telegram Stars (от 1 до 10 000)."
+ADMIN_PRICE_BAD = "Пришли целое число в допустимом диапазоне."
+ADMIN_PRICE_DONE = "✅ Новая цена сохранена: <b>{rub} ₽</b> или <b>{stars} ⭐</b>. Бот и сайт используют её для новых платежей."
+
 ADMIN_GRANT_ASK_USER = (
     "Кому выдать подписку? Пришли Telegram ID (число) или @username.\n\n"
     "По @username найдутся только те, кто уже запускал бота. ID можно "

@@ -1,15 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { CARD_PAYMENT_STUB, PLANS } from "@/lib/plans";
 
 /** Оплата картой / СБП через Platega. Не вошёл — ведём в личный кабинет;
  *  ключи Platega не заданы — показываем заглушку. */
 export function CardPayButton({ className = "btn-primary", full = false }: { className?: string; full?: boolean }) {
-  const plan = PLANS[0];
+  const [plan, setPlan] = useState(PLANS[0]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/pricing", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => data?.plan && setPlan(data.plan))
+      .catch(() => undefined);
+  }, []);
 
   const pay = async () => {
     setBusy(true);
