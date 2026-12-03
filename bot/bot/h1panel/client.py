@@ -5,6 +5,7 @@
 можно было прогнать весь флоу бота без обращения к панели.
 """
 
+import time
 import uuid
 from urllib.parse import quote
 
@@ -26,6 +27,8 @@ class H1PanelClient:
             headers={"Authorization": f"Bearer {config.h1_panel_token}"},
             timeout=15,
         )
+        self._fed_nodes: list[str] = []
+        self._fed_nodes_loaded_at = 0.0
 
     async def close(self) -> None:
         await self._http.aclose()
@@ -67,6 +70,22 @@ class H1PanelClient:
                 json={"days": days, "traffic_limit_gb": traffic_limit_gb, "device_limit": device_limit},
             )
 
+        # Связанные панели должны получить того же клиента с тем же UUID.
+        # Иначе одна подписка будет содержать только главный сервер.
+        client_uuid = client.get("uuid") or (existing or {}).get("uuid")
+        if not client_uuid:
+            fetched = await self._get_client(username)
+            client_uuid = (fetched or {}).get("uuid")
+        if not client_uuid:
+            raise H1PanelError(f"Панель не вернула UUID для {username}")
+        await self._sync_federation(
+            username=username,
+            client_uuid=client_uuid,
+            days=days,
+            traffic_limit_gb=traffic_limit_gb,
+            device_limit=device_limit,
+        )
+
         url = self._extract_sub_url(client)
         if url is None:
             # на случай, если PATCH/POST не вернул ссылку — дочитываем клиента
@@ -83,6 +102,14 @@ class H1PanelClient:
         await self._request(
             "PATCH", f"/api/clients/{quote(username, safe='')}", json={"device_limit": device_limit}
         )
+        for node_id in await self._get_federation_nodes():
+            remote = await self._get_fed_client(node_id, username)
+            if remote is not None:
+                await self._request(
+                    "PATCH",
+                    f"/api/fed/lproxy/{quote(node_id, safe='')}/clients/{quote(username, safe='')}",
+                    json={"device_limit": device_limit},
+                )
 
     async def get_subscription_url(self, username: str) -> str | None:
         """Возвращает текущую subscription-ссылку без изменения срока/лимита."""
@@ -102,6 +129,60 @@ class H1PanelClient:
         if resp.status_code == 404:
             return None
         return self._unwrap(resp)
+
+    async def _get_federation_nodes(self) -> list[str]:
+        # Ответ /fed/lagg тяжёлый (в нём есть клиенты), поэтому кэшируем список.
+        if self._fed_nodes and time.monotonic() - self._fed_nodes_loaded_at < 300:
+            return self._fed_nodes
+        data = await self._request("GET", "/api/fed/lagg")
+        nodes = data.get("nodes", []) if isinstance(data, dict) else []
+        self._fed_nodes = [str(node["id"]) for node in nodes if node.get("id") and node.get("online", True)]
+        self._fed_nodes_loaded_at = time.monotonic()
+        return self._fed_nodes
+
+    async def _get_fed_client(self, node_id: str, username: str) -> dict | None:
+        path = f"/api/fed/lproxy/{quote(node_id, safe='')}/clients/{quote(username, safe='')}"
+        try:
+            resp = await self._http.get(path)
+        except httpx.HTTPError as exc:
+            raise H1PanelError(f"Связанная панель {node_id} недоступна: {exc}") from exc
+        if resp.status_code == 404:
+            return None
+        return self._unwrap(resp)
+
+    async def _sync_federation(
+        self,
+        *,
+        username: str,
+        client_uuid: str,
+        days: int,
+        traffic_limit_gb: int,
+        device_limit: int,
+    ) -> None:
+        for node_id in await self._get_federation_nodes():
+            remote = await self._get_fed_client(node_id, username)
+            if remote is None:
+                await self._request(
+                    "POST",
+                    f"/api/fed/lproxy/{quote(node_id, safe='')}/create",
+                    json={
+                        "name": username,
+                        "uuid": client_uuid,
+                        "days": days,
+                        "traffic_limit_gb": traffic_limit_gb,
+                        "device_limit": device_limit,
+                    },
+                )
+            else:
+                await self._request(
+                    "PATCH",
+                    f"/api/fed/lproxy/{quote(node_id, safe='')}/clients/{quote(username, safe='')}",
+                    json={
+                        "days": days,
+                        "traffic_limit_gb": traffic_limit_gb,
+                        "device_limit": device_limit,
+                    },
+                )
 
     async def _request(self, method: str, url: str, **kwargs) -> dict:
         try:

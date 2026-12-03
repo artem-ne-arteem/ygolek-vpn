@@ -57,11 +57,16 @@ def load_config() -> Config:
     if not bot_token:
         raise RuntimeError("BOT_TOKEN is not set — скопируй .env.example в .env и заполни его")
 
+    panel_url = os.environ.get("H1_PANEL_URL", "")
+    # H1Cloud перенёс панель в декабре 2026; старый домен больше не отвечает.
+    if panel_url.rstrip("/") == "https://s-25024.de27.h1clayd.click":
+        panel_url = "https://s-25024.de27.hopnode.icu"
+
     return Config(
         bot_token=bot_token,
         database_url=os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./ygolek_vpn.db"),
         h1_panel_mock=_bool(os.environ.get("H1_PANEL_MOCK"), default=True),
-        h1_panel_url=os.environ.get("H1_PANEL_URL", ""),
+        h1_panel_url=panel_url,
         h1_panel_token=os.environ.get("H1_PANEL_TOKEN", ""),
         h1_panel_inbound_ids=_str_list(os.environ.get("H1_PANEL_INBOUND_IDS")),
         h1_panel_channels=_str_list(os.environ.get("H1_PANEL_CHANNELS")),

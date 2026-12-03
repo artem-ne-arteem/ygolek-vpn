@@ -3,7 +3,11 @@
 import { DEVICE_LIMIT } from "./plans";
 
 const MOCK = process.env.H1_PANEL_MOCK !== "false";
-const API_URL = (process.env.H1_PANEL_URL ?? "").replace(/\/+$/, "");
+const configuredUrl = (process.env.H1_PANEL_URL ?? "").replace(/\/+$/, "");
+const API_URL =
+  configuredUrl === "https://s-25024.de27.h1clayd.click"
+    ? "https://s-25024.de27.hopnode.icu"
+    : configuredUrl;
 const TOKEN = process.env.H1_PANEL_TOKEN ?? "";
 
 type H1Client = {
