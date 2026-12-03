@@ -5,6 +5,7 @@
 можно было прогнать весь флоу бота без обращения к панели.
 """
 
+import asyncio
 import time
 import uuid
 from urllib.parse import quote
@@ -25,7 +26,7 @@ class H1PanelClient:
         self._http = httpx.AsyncClient(
             base_url=config.h1_panel_url.rstrip("/"),
             headers={"Authorization": f"Bearer {config.h1_panel_token}"},
-            timeout=15,
+            timeout=httpx.Timeout(30, connect=6),
         )
         self._fed_nodes: list[str] = []
         self._fed_nodes_loaded_at = 0.0
@@ -122,10 +123,7 @@ class H1PanelClient:
         return self._extract_sub_url(client)
 
     async def _get_client(self, username: str) -> dict | None:
-        try:
-            resp = await self._http.get(f"/api/clients/{quote(username, safe='')}")
-        except httpx.HTTPError as exc:
-            raise H1PanelError(f"Панель недоступна: {exc}") from exc
+        resp = await self._raw_request("GET", f"/api/clients/{quote(username, safe='')}")
         if resp.status_code == 404:
             return None
         return self._unwrap(resp)
@@ -142,10 +140,7 @@ class H1PanelClient:
 
     async def _get_fed_client(self, node_id: str, username: str) -> dict | None:
         path = f"/api/fed/lproxy/{quote(node_id, safe='')}/clients/{quote(username, safe='')}"
-        try:
-            resp = await self._http.get(path)
-        except httpx.HTTPError as exc:
-            raise H1PanelError(f"Связанная панель {node_id} недоступна: {exc}") from exc
+        resp = await self._raw_request("GET", path)
         if resp.status_code == 404:
             return None
         return self._unwrap(resp)
@@ -185,11 +180,31 @@ class H1PanelClient:
                 )
 
     async def _request(self, method: str, url: str, **kwargs) -> dict:
-        try:
-            resp = await self._http.request(method, url, **kwargs)
-        except httpx.HTTPError as exc:
-            raise H1PanelError(f"Панель недоступна: {exc}") from exc
+        resp = await self._raw_request(method, url, **kwargs)
         return self._unwrap(resp)
+
+    async def _raw_request(self, method: str, url: str, **kwargs) -> httpx.Response:
+        """H1Cloud иногда не принимает первые TCP/TLS-соединения после миграции.
+
+        Четыре попытки покрывают наблюдавшийся сценарий: два connect timeout,
+        затем нормальный ответ. Для изменяющих запросов повторяем только ошибки
+        соединения, когда запрос ещё не дошёл до панели. Read timeout повторяем
+        лишь для GET, чтобы случайно не продлить подписку дважды.
+        """
+        last_error: httpx.HTTPError | None = None
+        for attempt in range(4):
+            try:
+                return await self._http.request(method, url, **kwargs)
+            except httpx.HTTPError as exc:
+                safe_to_retry = isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)) or (
+                    method.upper() == "GET" and isinstance(exc, (httpx.ReadTimeout, httpx.RemoteProtocolError))
+                )
+                if not safe_to_retry:
+                    raise H1PanelError(f"Панель недоступна: {exc}") from exc
+                last_error = exc
+                if attempt < 3:
+                    await asyncio.sleep(0.5 * (2**attempt))
+        raise H1PanelError(f"Панель недоступна после 4 попыток: {last_error}") from last_error
 
     @staticmethod
     def _unwrap(resp: httpx.Response) -> dict:
