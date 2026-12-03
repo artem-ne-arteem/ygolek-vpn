@@ -121,6 +121,7 @@ async def grant_pending_rewards(bot: Bot, panel_client: H1PanelClient, user_id: 
             return False
 
         user.marzban_username = marzban_username
+        user.subscription_url = key
         subscription = await record_subscription(session, user.id, plan_id="referral", days=days)
         carry_extra_devices(user, subscription.expires_at)
         user.referral_rewards = user.referral_friends // REFERRALS_FOR_REWARD

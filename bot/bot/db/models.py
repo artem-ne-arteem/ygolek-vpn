@@ -23,6 +23,7 @@ class User(Base):
     tg_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
     username: Mapped[str | None] = mapped_column(String(255), nullable=True)
     marzban_username: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    subscription_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     trial_used: Mapped[bool] = mapped_column(Boolean, default=False)
     # Докупленные устройства сверх DEVICE_LIMIT. Действуют до extra_devices_until —
     # это срок подписки на момент покупки, продление его сдвигает.

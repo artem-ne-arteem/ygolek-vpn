@@ -29,12 +29,19 @@ async def show_key(callback: CallbackQuery, panel_client: H1PanelClient) -> None
         await show_screen(callback, texts.MY_KEY_NOT_FOUND, plans_menu())
         return
 
-    try:
-        key = await panel_client.get_subscription_url(user.marzban_username)
-    except H1PanelError:
-        logger.exception("Failed to fetch key for tg_id=%s", user.tg_id)
-        await show_screen(callback, texts.MARZBAN_ERROR, back_to_menu())
-        return
+    key = user.subscription_url
+    if key is None:
+        try:
+            key = await panel_client.get_subscription_url(user.marzban_username)
+        except H1PanelError:
+            logger.exception("Failed to fetch key for tg_id=%s", user.tg_id)
+            await show_screen(callback, texts.MARZBAN_ERROR, back_to_menu())
+            return
+        if key:
+            async with get_session() as session:
+                cached_user = await get_or_create_user(session, callback.from_user)
+                cached_user.subscription_url = key
+                await session.commit()
 
     if key is None:
         await show_screen(callback, texts.MY_KEY_NOT_FOUND, plans_menu())

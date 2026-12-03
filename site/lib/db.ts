@@ -22,6 +22,7 @@ export type DbUser = {
   tg_id: string;
   username: string | null;
   marzban_username: string | null;
+  subscription_url?: string | null;
   trial_used: boolean;
   // докупленные устройства (колонки добавляет бот); до extra_devices_until
   extra_devices?: number | null;

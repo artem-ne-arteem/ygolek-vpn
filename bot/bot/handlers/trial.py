@@ -54,6 +54,7 @@ async def activate_trial(callback: CallbackQuery, panel_client: H1PanelClient, c
             return
 
         user.marzban_username = marzban_username
+        user.subscription_url = key
         user.trial_used = True
         await record_subscription(session, user.id, plan_id="trial", days=TRIAL_DAYS)
         await session.commit()

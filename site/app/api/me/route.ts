@@ -17,10 +17,10 @@ export async function GET() {
 
   const subscription = await getActiveSubscription(user.id);
   const plan = withPlanPrices(PLANS[0], await getPlanPrices());
-  const key =
-    subscription && user.marzban_username
-      ? await getPanelSubscriptionUrl(user.marzban_username).catch(() => null)
-      : null;
+  const key = subscription
+    ? user.subscription_url ??
+      (user.marzban_username ? await getPanelSubscriptionUrl(user.marzban_username).catch(() => null) : null)
+    : null;
 
   return NextResponse.json({
     tgId: user.tg_id,

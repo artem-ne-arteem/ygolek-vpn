@@ -151,6 +151,7 @@ async def _fulfil_one(bot: Bot, panel_client: H1PanelClient, order_id: int) -> N
             return
 
         user.marzban_username = marzban_username
+        user.subscription_url = key
         subscription = await record_subscription(session, user.id, plan_id=plan.id, days=plan.days)
         carry_extra_devices(user, subscription.expires_at)
         order.status = "fulfilled"

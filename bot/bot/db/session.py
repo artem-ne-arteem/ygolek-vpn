@@ -29,6 +29,7 @@ _NEW_COLUMNS = {
     "users": {
         "extra_devices": "INTEGER NOT NULL DEFAULT 0",
         "extra_devices_until": "TIMESTAMP NULL",
+        "subscription_url": "VARCHAR(1024) NULL",
         "referred_by": "INTEGER NULL",
         "referral_counted": "BOOLEAN NOT NULL DEFAULT false",
         "referral_friends": "INTEGER NOT NULL DEFAULT 0",

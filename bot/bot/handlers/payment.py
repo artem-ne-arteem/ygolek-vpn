@@ -112,6 +112,7 @@ async def _plan_paid(message: Message, panel_client: H1PanelClient) -> None:
             return
 
         user.marzban_username = marzban_username
+        user.subscription_url = key
         subscription = await record_subscription(session, user.id, plan_id=plan.id, days=plan.days)
         carry_extra_devices(user, subscription.expires_at)
         session.add(_payment(user, plan.id, sp, "paid"))

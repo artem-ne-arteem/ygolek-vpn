@@ -158,6 +158,7 @@ async def redeem_gift(
             return
 
         user.marzban_username = marzban_username
+        user.subscription_url = key
         subscription = await record_subscription(session, user.id, plan_id=f"gift:{gift.plan_id}", days=gift.days)
         carry_extra_devices(user, subscription.expires_at)
         gift.redeemed_by_user_id = user.id

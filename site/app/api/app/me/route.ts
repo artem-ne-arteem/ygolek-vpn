@@ -14,10 +14,10 @@ export async function GET(request: NextRequest) {
   }
 
   const subscription = await getActiveSubscription(user.id);
-  const key =
-    subscription && user.marzban_username
-      ? await getPanelSubscriptionUrl(user.marzban_username).catch(() => null)
-      : null;
+  const key = subscription
+    ? user.subscription_url ??
+      (user.marzban_username ? await getPanelSubscriptionUrl(user.marzban_username).catch(() => null) : null)
+    : null;
 
   const extraActive =
     user.extra_devices_until && new Date(user.extra_devices_until).getTime() > Date.now()

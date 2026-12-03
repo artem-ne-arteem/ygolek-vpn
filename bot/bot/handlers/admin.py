@@ -198,6 +198,7 @@ async def _grant(reply_to: Message, state: FSMContext, panel_client: H1PanelClie
             return
 
         user.marzban_username = marzban_username
+        user.subscription_url = key
         subscription = await record_subscription(session, user.id, plan_id="admin", days=days)
         carry_extra_devices(user, subscription.expires_at)
         await session.commit()
